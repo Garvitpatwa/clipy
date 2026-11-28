@@ -237,6 +237,28 @@ describe("transcription presets", () => {
     expect(loadConfig(env).transcription).toEqual({ kind: "local", model: "multilingual" });
     expect(errorOf(() => loadConfig({ ...env, CLIPY_TRANSCRIBE_MODEL: "huge" })).message).toMatch(/english-fast, multilingual/);
   });
+
+  it("takes a Speechmatics key from the file or env vars, and needs one", () => {
+    saveConfig({ transcription: { kind: "speechmatics", apiKey: "sm-file" } }, env);
+    expect(loadConfig(env).transcription).toEqual({ kind: "speechmatics", apiKey: "sm-file" });
+    expect(loadConfig({ ...env, CLIPY_TRANSCRIBE_MODEL: "standard" }).transcription).toEqual({
+      kind: "speechmatics",
+      apiKey: "sm-file",
+      model: "standard",
+    });
+    const empty = { CLIPY_LOCAL_CONFIG: join(dir, "absent.json") };
+    expect(errorOf(() => loadConfig({ ...empty, CLIPY_TRANSCRIBE: "speechmatics" })).message).toMatch(
+      /speechmatics needs an API key.*CLIPY_TRANSCRIBE_API_KEY/,
+    );
+    expect(loadConfig({ ...empty, CLIPY_TRANSCRIBE: "speechmatics", CLIPY_TRANSCRIBE_API_KEY: "sm-env" }).transcription).toEqual({
+      kind: "speechmatics",
+      apiKey: "sm-env",
+    });
+    // The key never goes to another endpoint.
+    expect(
+      errorOf(() => loadConfig({ ...env, CLIPY_TRANSCRIBE: "speechmatics", CLIPY_TRANSCRIBE_BASE_URL: "http://127.0.0.1:9/v2" })).message,
+    ).toMatch(/only applies to OpenAI-compatible transcription, not speechmatics/);
+  });
 });
 
 describe("saveConfig", () => {
